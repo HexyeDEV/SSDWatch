@@ -24,8 +24,10 @@ namespace SSDWatch
 
             monitorTimer.Interval = 1000;
 
-            AutoScaleDimensions = new SizeF(7F, 15F);
-            AutoScaleMode = AutoScaleMode.Font;
+            // Scale by DPI (96 = 100%). Everything in code is authored in 96-dpi pixels;
+            // fonts are in points so they already follow the monitor DPI.
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1600, 1000);
             MinimumSize = new Size(1100, 760);
             Name = "Form1";

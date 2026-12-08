@@ -63,6 +63,10 @@ namespace SSDWatch
         private readonly List<Panel> _actionBars = new();
         private readonly List<Label> _toolbarLabels = new();
         private readonly List<Button> _toolbarButtons = new();
+        private readonly List<SplitContainer> _splitters = new();
+        private readonly ToolTip _tips = new() { InitialDelay = 400, ReshowDelay = 200, AutoPopDelay = 8000 };
+        private FlowLayoutPanel _toolbarRow1 = null!;
+        private FlowLayoutPanel _toolbarRow2 = null!;
 
         private ComboBox _cmbTimeframe = null!;
         private ComboBox _cmbDrives = null!;
@@ -230,7 +234,7 @@ namespace SSDWatch
             row1.Controls.Add(_cmbDrives);
 
             row1.Controls.Add(MakeToolbarLabel("Mode:"));
-            _cmbMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 195, Margin = new Padding(4, 2, 14, 0) };
+            _cmbMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 215, Margin = new Padding(4, 2, 14, 0) };
             _cmbMode.Items.Add("Physical SSD (PID 4 Fixed)");
             _cmbMode.Items.Add("File API Writes");
             _cmbMode.SelectedIndexChanged += (_, _) =>
@@ -259,8 +263,9 @@ namespace SSDWatch
             {
                 Text = "✕",
                 Width = 28,
-                Height = 25,
+                Height = 27,
                 FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
                 Margin = new Padding(0, 1, 14, 0)
             };
             _btnClearSearch.Click += (_, _) => _txtSearch.Clear();
@@ -319,6 +324,24 @@ namespace SSDWatch
             _btnSettings.Click += (_, _) => OpenSettingsDialog();
             row2.Controls.Add(_btnSettings);
 
+            _toolbarRow1 = row1;
+            _toolbarRow2 = row2;
+            row1.SizeChanged += (_, _) => EnsureToolbarFits();
+            row2.SizeChanged += (_, _) => EnsureToolbarFits();
+
+            _tips.SetToolTip(_cmbTimeframe, "How far back the written-bytes totals look.");
+            _tips.SetToolTip(_cmbDrives, "Which drives to include in the statistics.");
+            _tips.SetToolTip(_cmbMode, "Physical SSD: real bytes hitting the disk (cache flushes attributed to the app).\nFile API: writes as the app issues them.");
+            _tips.SetToolTip(_txtSearch, "Filter by process name or file path (Ctrl+F to focus, Esc to clear).");
+            _tips.SetToolTip(_btnClearSearch, "Clear the filter (Esc)");
+            _tips.SetToolTip(_chkHideIdle, "Hide processes that haven't written anything recently.");
+            _tips.SetToolTip(_btnPause, "Pause or resume monitoring.");
+            _tips.SetToolTip(_btnReset, "Reset the session statistics.");
+            _tips.SetToolTip(_btnExport, "Export the current tables to a CSV report.");
+            _tips.SetToolTip(_btnTheme, "Switch between light and dark theme.");
+            _tips.SetToolTip(_btnScanIssues, "Check this PC for software known to cause excessive SSD writes.");
+            _tips.SetToolTip(_btnSettings, "Alert rules, tray behaviour and tracking mode.");
+
             _toolbarPanel.Controls.Add(row2);
             _toolbarPanel.Controls.Add(row1);
             _toolbarPanel.Controls.Add(_toolbarBorder);
@@ -369,7 +392,7 @@ namespace SSDWatch
                 Padding = new Point(12, 6),
                 DrawMode = TabDrawMode.OwnerDrawFixed,
                 SizeMode = TabSizeMode.Normal,
-                ItemSize = new Size(140, 28)
+                ItemSize = new Size(150, 30)
             };
             _mainTabs.DrawItem += MainTabs_DrawItem;
 
@@ -417,11 +440,12 @@ namespace SSDWatch
                 Dock = DockStyle.Fill,
                 Size = new Size(1400, 420),
                 Orientation = Orientation.Horizontal,
-                SplitterWidth = 8,
+                SplitterWidth = SplitterThickness,
                 SplitterDistance = 150,
                 Panel1MinSize = 96,
                 Panel2MinSize = 140
             };
+            StyleSplitter(_headerSplit, 150);
             _headerSplit.Panel1.Controls.Add(_toolbarPanel);
             _headerSplit.Panel2.Controls.Add(_summaryHost);
 
@@ -430,11 +454,12 @@ namespace SSDWatch
                 Dock = DockStyle.Fill,
                 Size = new Size(1400, 1000),
                 Orientation = Orientation.Horizontal,
-                SplitterWidth = 8,
+                SplitterWidth = SplitterThickness,
                 SplitterDistance = 410,
                 Panel1MinSize = 250,
                 Panel2MinSize = 250
             };
+            StyleSplitter(_dashboardSplit, 410);
             _dashboardSplit.Panel1.Controls.Add(_headerSplit);
             _dashboardSplit.Panel2.Controls.Add(_tabsWrapper);
 
@@ -452,10 +477,11 @@ namespace SSDWatch
                 Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
                 SplitterDistance = 380,
-                SplitterWidth = 6,
+                SplitterWidth = SplitterThickness,
                 Panel1MinSize = 180,
                 Panel2MinSize = 140
             };
+            StyleSplitter(split, 380);
 
             _dgvProcesses = CreateStyledGrid();
             _dgvProcesses.Columns.Add(new DataGridViewImageColumn
@@ -672,8 +698,9 @@ namespace SSDWatch
                 Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
                 SplitterDistance = 260,
-                SplitterWidth = 6
+                SplitterWidth = SplitterThickness
             };
+            StyleSplitter(split, 260);
 
             _dgvAdvisories = CreateStyledGrid();
             AddCol(_dgvAdvisories, "Status", "Status", 85);
@@ -726,8 +753,9 @@ namespace SSDWatch
                 Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
                 SplitterDistance = 240,
-                SplitterWidth = 6
+                SplitterWidth = SplitterThickness
             };
+            StyleSplitter(split, 240);
 
             _dgvDrives = CreateStyledGrid();
             AddCol(_dgvDrives, "Disk", "Disk #", 60);
@@ -853,6 +881,11 @@ namespace SSDWatch
             }
 
             _rateChart.ApplyTheme(p);
+            foreach (var sc in _splitters)
+            {
+                sc.BackColor = p.HeaderBg;
+                sc.Invalidate();
+            }
 
             foreach (TabPage page in _mainTabs.TabPages)
             {
@@ -920,10 +953,20 @@ namespace SSDWatch
             PopulateAdvisoriesGrid();
         }
 
-        private void ToRealVersion()
+        private static string NormalizeProcessName(string name)
         {
-
+            name = name.Trim();
+            return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
         }
+
+        private static string StatusText(AdvisoryEvaluationResult r) => r.Status switch
+        {
+            AdvisoryStatus.Affected => "AFFECTED",
+            AdvisoryStatus.NotAffected => "Not affected",
+            AdvisoryStatus.NotInstalled => "Not installed",
+            AdvisoryStatus.Disabled => "Disabled",
+            _ => "Error"
+        };
 
         private void PopulateAdvisoriesGrid()
         {
@@ -933,12 +976,12 @@ namespace SSDWatch
             var activeProcessNames = _aggregator
                 .GetProcessSnapshot(TimeframeOption.Minute1, DriveFilter.All)
                 .Where(p => p.WindowBytesWritten > 0 || p.Recent10sBytesWritten > 0)
-                .Select(p => p.ProcessName)
+                .Select(p => NormalizeProcessName(p.ProcessName))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             IEnumerable<AdvisoryEvaluationResult> items = _advisoryResults;
             if (!_chkShowAllAdvisories.Checked)
-                items = items.Where(r => r.IsAffected);
+                items = items.Where(r => r.Status is AdvisoryStatus.Affected or AdvisoryStatus.Error);
 
             var list = items.ToList();
             _dgvAdvisories.SuspendLayout();
@@ -947,15 +990,15 @@ namespace SSDWatch
                 _dgvAdvisories.Rows.Clear();
                 foreach (var r in list)
                 {
-                    string status = !r.Enabled ? "Disabled" : r.IsAffected ? "AFFECTED" : "NOT AFFECTED";
-                    bool liveProc = r.ProcessNames.Any(p => activeProcessNames.Contains(p));
+                    string status = StatusText(r);
+                    bool liveProc = r.ProcessNames.Any(p => activeProcessNames.Contains(NormalizeProcessName(p)));
                     string liveStr = liveProc ? "Running now" : "—";
 
                     int idx = _dgvAdvisories.Rows.Add(
                         status,
                         r.Name,
                         r.Severity.ToString(),
-                        r.DetectedVersion ?? "Not found",
+                        r.DetectedVersion ?? (r.Status == AdvisoryStatus.NotInstalled ? "Not installed" : "—"),
                         r.AffectedVersionSpec ?? "Any",
                         liveStr,
                         r.SourceLabel);
@@ -965,21 +1008,25 @@ namespace SSDWatch
 
                     Color back, fore;
 
-                    if (!r.Enabled)
+                    switch (r.Status)
                     {
-                        back = _theme.SurfaceBg;
-                        fore = _theme.TextSecondary;
-                    }
-                    else if (r.IsAffected)
-                    {
-                        bool crit = r.Severity == AlertSeverity.Critical;
-                        back = crit ? _theme.CriticalBg : _theme.WarningBg;
-                        fore = crit ? _theme.CriticalText : _theme.WarningText;
-                    }
-                    else
-                    {
-                        back = _theme.SurfaceBg;
-                        fore = _theme.SuccessText;
+                        case AdvisoryStatus.Affected:
+                            bool crit = r.Severity == AlertSeverity.Critical;
+                            back = crit ? _theme.CriticalBg : _theme.WarningBg;
+                            fore = crit ? _theme.CriticalText : _theme.WarningText;
+                            break;
+                        case AdvisoryStatus.Error:
+                            back = _theme.WarningBg;
+                            fore = _theme.WarningText;
+                            break;
+                        case AdvisoryStatus.NotAffected:
+                            back = _theme.SurfaceBg;
+                            fore = _theme.SuccessText;
+                            break;
+                        default: // Disabled, NotInstalled
+                            back = _theme.SurfaceBg;
+                            fore = _theme.TextSecondary;
+                            break;
                     }
                     row.DefaultCellStyle.BackColor = back;
                     row.DefaultCellStyle.ForeColor = fore;
@@ -1013,8 +1060,17 @@ namespace SSDWatch
             var sb = new StringBuilder();
             sb.AppendLine($"Rule ID      : {r.RuleId}");
             sb.AppendLine($"Software     : {r.Name} ({r.Vendor})");
-            sb.AppendLine($"Status       : {(r.IsAffected ? "AFFECTED ON THIS PC" : r.Enabled ? "Not affected / Up-to-date" : "Disabled")}");
+            sb.AppendLine($"Status       : {r.Status switch
+            {
+                AdvisoryStatus.Affected => "AFFECTED ON THIS PC",
+                AdvisoryStatus.NotAffected => "Not affected / up to date",
+                AdvisoryStatus.NotInstalled => "Not installed on this PC",
+                AdvisoryStatus.Disabled => "Disabled",
+                _ => "ERROR - this rule could not be evaluated (see below)"
+            }}");
             sb.AppendLine($"Installed    : {r.DetectedVersion ?? "Not detected"}   |   Affected range: {r.AffectedVersionSpec ?? "N/A"}");
+            if (!string.IsNullOrWhiteSpace(r.EvidenceSource))
+                sb.AppendLine($"Version from : {r.EvidenceSource}");
             if (!string.IsNullOrWhiteSpace(r.InstallLocation))
                 sb.AppendLine($"Install Path : {r.InstallLocation}");
             if (!string.IsNullOrWhiteSpace(r.ReferenceUrl))
@@ -1260,9 +1316,171 @@ namespace SSDWatch
             base.SetVisibleCore(value);
         }
 
+        private const int SplitterThickness = 10;
+
+        private int Dp(int logicalPixels) => (int)Math.Round(logicalPixels * DeviceDpi / 96.0);
+
+        /// <summary>
+        /// Makes a splitter easy to spot and grab: a thick bar with a grip of dots that
+        /// highlights on hover. Double-click restores the default position.
+        /// </summary>
+        private void StyleSplitter(SplitContainer sc, int defaultDistance)
+        {
+            bool hot = false;
+            sc.BackColor = _theme.HeaderBg;
+            sc.Tag = defaultDistance;
+            _splitters.Add(sc);
+            _tips.SetToolTip(sc, "Drag to resize \u2022 Double-click to reset");
+
+            sc.MouseMove += (_, e) =>
+            {
+                bool h = sc.SplitterRectangle.Contains(e.Location);
+                if (h != hot) { hot = h; sc.Invalidate(sc.SplitterRectangle); }
+            };
+            sc.MouseLeave += (_, _) =>
+            {
+                if (hot) { hot = false; sc.Invalidate(sc.SplitterRectangle); }
+            };
+            sc.MouseDoubleClick += (_, e) =>
+            {
+                if (!sc.SplitterRectangle.Contains(e.Location)) return;
+                int target = Dp((int)sc.Tag!);
+                int max = (sc.Orientation == Orientation.Horizontal ? sc.Height : sc.Width) - sc.Panel2MinSize - sc.SplitterWidth;
+                sc.SplitterDistance = Math.Clamp(target, sc.Panel1MinSize, Math.Max(sc.Panel1MinSize, max));
+            };
+            sc.Paint += (_, e) =>
+            {
+                var r = sc.SplitterRectangle;
+                if (r.Width <= 0 || r.Height <= 0) return;
+                var g = e.Graphics;
+
+                Color fill = hot ? Blend(_theme.HeaderBg, _theme.Accent, 0.25f) : _theme.HeaderBg;
+                using (var b = new SolidBrush(fill)) g.FillRectangle(b, r);
+                using (var pen = new Pen(_theme.Border))
+                {
+                    if (sc.Orientation == Orientation.Horizontal)
+                    {
+                        g.DrawLine(pen, r.Left, r.Top, r.Right, r.Top);
+                        g.DrawLine(pen, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
+                    }
+                    else
+                    {
+                        g.DrawLine(pen, r.Left, r.Top, r.Left, r.Bottom);
+                        g.DrawLine(pen, r.Right - 1, r.Top, r.Right - 1, r.Bottom);
+                    }
+                }
+
+                int dot = Math.Max(2, Dp(3));
+                int gap = Math.Max(dot + 2, Dp(7));
+                const int dots = 7;
+                Color dotColor = hot ? _theme.Accent : _theme.TextSecondary;
+                using var db = new SolidBrush(dotColor);
+                int span = dots * dot + (dots - 1) * (gap - dot);
+                for (int i = 0; i < dots; i++)
+                {
+                    int off = i * gap;
+                    int x, y;
+                    if (sc.Orientation == Orientation.Horizontal)
+                    {
+                        x = r.Left + (r.Width - span) / 2 + off;
+                        y = r.Top + (r.Height - dot) / 2;
+                    }
+                    else
+                    {
+                        x = r.Left + (r.Width - dot) / 2;
+                        y = r.Top + (r.Height - span) / 2 + off;
+                    }
+                    g.FillEllipse(db, x, y, dot, dot);
+                }
+            };
+        }
+
+        private static Color Blend(Color a, Color b, float t) => Color.FromArgb(
+            (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t),
+            (int)(a.B + (b.B - a.B) * t));
+
+        /// <summary>Re-applies sizes that WinForms cannot scale for us (row heights, tab strip, toolbar).</summary>
+        private void ApplyDpiDependentSizes()
+        {
+            _mainTabs.ItemSize = new Size(Dp(150), Dp(32));
+
+            foreach (var grid in new[] { _dgvProcesses, _dgvProcessFiles, _dgvAllFiles, _dgvAlerts, _dgvAdvisories, _dgvDrives, _dgvDailyHistory })
+            {
+                grid.ColumnHeadersHeight = Dp(34);
+                grid.RowTemplate.Height = Dp(28);
+                foreach (DataGridViewRow row in grid.Rows)
+                    row.Height = Dp(28);
+            }
+
+            EnsureToolbarFits();
+        }
+
+        /// <summary>Keeps the top splitter from ever cutting the toolbar buttons off.</summary>
+        private void EnsureToolbarFits()
+        {
+            if (_headerSplit == null || _toolbarRow1 == null || !IsHandleCreated) return;
+
+            int need = _toolbarRow1.Height + _toolbarRow2.Height + _toolbarPanel.Padding.Vertical + _toolbarBorder.Height + Dp(6);
+            int max = _headerSplit.Height - _headerSplit.Panel2MinSize - _headerSplit.SplitterWidth;
+            if (need <= 0 || max <= 0) return;
+            need = Math.Min(need, max);
+
+            try
+            {
+                if (_headerSplit.SplitterDistance < need)
+                    _headerSplit.SplitterDistance = need;
+                _headerSplit.Panel1MinSize = need;
+            }
+            catch (InvalidOperationException) { /* container not laid out yet */ }
+        }
+
+        /// <summary>Don't open larger than the screen (e.g. 1600x1000 on a small laptop or a heavily scaled 4K display).</summary>
+        private void FitToWorkingArea()
+        {
+            var wa = Screen.FromControl(this).WorkingArea;
+            int w = Math.Min(Width, (int)(wa.Width * 0.95));
+            int h = Math.Min(Height, (int)(wa.Height * 0.92));
+            if (w == Width && h == Height) return;
+            Size = new Size(w, h);
+            Location = new Point(wa.Left + (wa.Width - w) / 2, wa.Top + (wa.Height - h) / 2);
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            ApplyDpiDependentSizes();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Control | Keys.F:
+                    _txtSearch.Focus();
+                    _txtSearch.SelectAll();
+                    return true;
+                case Keys.Escape when _txtSearch.Focused && _txtSearch.TextLength > 0:
+                    _txtSearch.Clear();
+                    return true;
+                case Keys.F5:
+                    RefreshDashboard();
+                    return true;
+                case Keys.Control | Keys.D1: _mainTabs.SelectedTab = _tabProcesses; return true;
+                case Keys.Control | Keys.D2: _mainTabs.SelectedTab = _tabTopFiles; return true;
+                case Keys.Control | Keys.D3: _mainTabs.SelectedTab = _tabAlerts; return true;
+                case Keys.Control | Keys.D4: _mainTabs.SelectedTab = _tabAdvisories; return true;
+                case Keys.Control | Keys.D5: _mainTabs.SelectedTab = _tabDrives; return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         protected override async void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+
+            FitToWorkingArea();
+            ApplyDpiDependentSizes();
 
             ApplyTheme(_theme);
             monitorTimer.Start();
@@ -2091,7 +2309,7 @@ namespace SSDWatch
                 {
                     using var icon = Icon.ExtractAssociatedIcon(executablePath);
                     if (icon != null)
-                        result = new Bitmap(icon.ToBitmap(), new Size(16, 16));
+                        result = new Bitmap(icon.ToBitmap(), new Size(Dp(16), Dp(16)));
                 }
                 catch { }
             }
@@ -2239,9 +2457,23 @@ namespace SSDWatch
             var col = grid.Columns[idx];
             col.FillWeight = fillWeight;
             col.SortMode = DataGridViewColumnSortMode.Programmatic;
-            col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            col.MinimumWidth = 56;
+            var align = LeftAlignedColumns.Contains(name)
+                ? DataGridViewContentAlignment.MiddleLeft
+                : DataGridViewContentAlignment.MiddleCenter;
+            col.HeaderCell.Style.Alignment = align;
+            col.DefaultCellStyle.Alignment = align;
+            if (align == DataGridViewContentAlignment.MiddleLeft)
+            {
+                col.DefaultCellStyle.Padding = new Padding(6, 0, 4, 0);
+                col.HeaderCell.Style.Padding = new Padding(6, 0, 4, 0);
+            }
         }
+
+        private static readonly HashSet<string> LeftAlignedColumns = new(StringComparer.Ordinal)
+        {
+            "Process", "FilePath", "File", "Name", "Message", "Model", "Rule", "Notes", "Source"
+        };
 
         private Panel CreateKpiCard(
             string title,
@@ -2266,15 +2498,15 @@ namespace SSDWatch
             {
                 Text = title,
                 Dock = DockStyle.Top,
-                Height = 16,
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold)
+                Height = 18,
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold)
             };
 
             valueLabel = new Label
             {
                 Text = value,
                 Dock = DockStyle.Top,
-                Height = 32,
+                Height = 38,
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 AutoEllipsis = true
             };
@@ -2283,7 +2515,7 @@ namespace SSDWatch
             {
                 Text = subtitle,
                 Dock = DockStyle.Fill,
-                Font = new Font("Segoe UI", 8f),
+                Font = new Font("Segoe UI", 8.5f),
                 AutoEllipsis = true
             };
 
@@ -2311,10 +2543,13 @@ namespace SSDWatch
             var btn = new Button
             {
                 Text = text,
-                Width = width,
-                Height = 26,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                MinimumSize = new Size(width, 28),
+                Padding = new Padding(8, 0, 8, 0),
                 FlatStyle = FlatStyle.Flat,
-                Margin = new Padding(0, 1, 8, 0)
+                Cursor = Cursors.Hand,
+                Margin = new Padding(0, 1, 8, 4)
             };
             _toolbarButtons.Add(btn);
             return btn;

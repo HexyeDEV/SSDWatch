@@ -1,0 +1,44 @@
+name: Release
+
+# Runs when a version tag such as 1.0.3 is pushed (release.ps1 does that for you).
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so release notes can list the commits since the last tag
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          dotnet-quality: ga
+
+      - name: Run tests
+        run: dotnet run --project SSDWatch.Tests -c Release
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'
+          dotnet publish SSDWatch/SSDWatch.csproj -c Release -p:Version=$version -o publish
+          Compress-Archive -Path publish/* -DestinationPath "SSDWatch-$version.zip"
+          (Get-FileHash "SSDWatch-$version.zip" -Algorithm SHA256).Hash | Out-File "SSDWatch-$version.zip.sha256" -Encoding ascii
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = '${{ github.ref_name }}'
+          $pre = if ($version -match '-') { '--prerelease' } else { '' }
+          gh release create $version "SSDWatch-$version.zip" "SSDWatch-$version.zip.sha256" `
+            --title "v$version" --generate-notes --verify-tag $pre

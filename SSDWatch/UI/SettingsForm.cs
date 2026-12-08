@@ -60,8 +60,8 @@ namespace SSDWatch.UI
         {
             Text = "SSDWatch Settings";
             StartPosition = FormStartPosition.CenterParent;
-            AutoScaleDimensions = new SizeF(7f, 15f);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(96f, 96f);
+            AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -91,7 +91,7 @@ namespace SSDWatch.UI
             _chkShowHint = new CheckBox { Text = "Show notification when minimized to tray", AutoSize = true };
 
             var lblMode = new Label { Text = "Write Tracking Mode:", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 6, 0, 0) };
-            _cmbMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+            _cmbMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260, DropDownWidth = 320 };
             _cmbMode.Items.Add("Physical SSD Writes (PID 4 Cache Fixed)");
             _cmbMode.Items.Add("File API Writes (Immediate)");
 

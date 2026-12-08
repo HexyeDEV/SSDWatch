@@ -25,8 +25,21 @@ namespace SSDWatch.Advisories
         bool Matched,
         string? DetectedVersion,
         string? InstallLocation,
-        string Details
+        string Details,
+        /// <summary>Was the thing being checked present at all? Null = infer from DetectedVersion / Matched.</summary>
+        bool? Found = null
     );
+
+    public enum AdvisoryStatus
+    {
+        Affected,
+        NotAffected,
+        /// <summary>None of the rule's checks found the software on this PC.</summary>
+        NotInstalled,
+        Disabled,
+        /// <summary>The rule is broken (bad JSON, bad version range, unknown check type) or a check threw.</summary>
+        Error
+    }
 
     public sealed record AdvisoryEvaluationResult(
         string RuleId,
@@ -43,7 +56,10 @@ namespace SSDWatch.Advisories
         IReadOnlyList<string> ProcessNames,
         IReadOnlyList<string> CheckDetails,
         IReadOnlyList<string> FixPreviewSteps,
-        string SourceLabel
+        string SourceLabel,
+        AdvisoryStatus Status = AdvisoryStatus.NotAffected,
+        /// <summary>Short description of which check produced DetectedVersion / AffectedVersionSpec.</summary>
+        string? EvidenceSource = null
     );
 
     public sealed record FixStepResult(

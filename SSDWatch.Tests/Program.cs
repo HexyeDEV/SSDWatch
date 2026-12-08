@@ -25,6 +25,10 @@ namespace SSDWatch.Tests
             Run("AbnormalWriteDetector: Default thresholds don't false-flag 502MB OverwolfSetup", TestDefaultThresholdsIgnoreNormalSetup);
             Run("Storage: SettingsStore, v1->v2 migration, DarkMode & DailyWriteTracker", TestStoragePersistence);
             Run("Advisories: SoftwareVersion parser & expressions", TestSoftwareVersionExpressions);
+            Run("Advisories: Version ranges (wildcards, hyphen, AND/OR, errors)", TestVersionRanges);
+            Run("Advisories: NvidiaDriver version format & built-in rules parse", TestVersionFormatsAndBuiltIns);
+            Run("Advisories: Check order never changes version/range pairing", TestCheckOrderIndependence);
+            Run("Advisories: Statuses & broken rule files are reported", TestStatusesAndLoadErrors);
             Run("Advisories: Modular JSON rule evaluation, custom plugins & fix execution", TestAdvisoryEngineModularity);
             Run("Monitoring: DevicePathMapper & DriveInventory smoke test", TestDeviceAndDriveSmoke);
 
@@ -343,6 +347,96 @@ namespace SSDWatch.Tests
             Assert(!SoftwareVersion.MatchesExpression("v1.4.2", ">= 1.0.0 && < 1.4.2"), "v1.4.2 should be outside < 1.4.2");
             Assert(SoftwareVersion.MatchesExpression("2.0.0.1", ">= 2.0 && <= 2.1"), "4-part version should match");
             Assert(SoftwareVersion.MatchesExpression("3.1.0-beta", "== 3.1.0, == 3.2.0"), "Comma OR should match");
+        }
+
+        private static void TestVersionRanges()
+        {
+            Assert(SoftwareVersion.MatchesExpression("26.5.1", "26.*"), "wildcard 26.* should match 26.5.1");
+            Assert(!SoftwareVersion.MatchesExpression("27.0", "26.*"), "wildcard 26.* should not match 27.0");
+            Assert(SoftwareVersion.MatchesExpression("1.2", "1.0 - 1.4.1"), "hyphen span should include 1.2");
+            Assert(SoftwareVersion.MatchesExpression("1.4.1", "1.0 - 1.4.1"), "hyphen span is inclusive");
+            Assert(!SoftwareVersion.MatchesExpression("1.4.2", "1.0 - 1.4.1"), "hyphen span excludes 1.4.2");
+            Assert(SoftwareVersion.MatchesExpression("1.5", ">=1.0 <2.0"), "whitespace means AND");
+            Assert(SoftwareVersion.MatchesExpression("26.19.2", ">=25.1.1 && <=26.10.2 || 26.19.2"), "OR with a bare version (&& binds tighter)");
+            Assert(!SoftwareVersion.MatchesExpression("26.15", ">=25.1.1 && <=26.10.2 || 26.19.2"), "gap between the AND range and the bare version");
+            Assert(SoftwareVersion.MatchesExpression("1.2", "1.2.0.0"), "missing parts count as zero");
+            Assert(SoftwareVersion.MatchesExpression("Version 5.4.3 (build 9)", ">=5.4"), "version embedded in text");
+            Assert(SoftwareVersion.MatchesExpression("1.0.0.0.5", ">1.0"), "more than four parts");
+            Assert(!VersionRange.TryParse(">=banana", out _, out string err) && err.Length > 0, "garbage must be reported as an error");
+            Assert(!SoftwareVersion.MatchesExpression("1.0", ">=banana"), "invalid range never matches");
+        }
+
+        private static void TestVersionFormatsAndBuiltIns()
+        {
+            Assert(VersionFormats.TryGet("NvidiaDriver", out var nv), "NvidiaDriver format registered");
+            Assert(nv.TryNormalize("32.0.16.2114", out var v) && v.ToString() == "621.14", $"expected 621.14 got {v}");
+            Assert(nv.TryNormalize("32.0.15.6214", out v) && v.ToString() == "562.14", $"expected 562.14 got {v}");
+            Assert(nv.TryNormalize("621.35", out v) && v.ToString() == "621.35", "release notation passes through");
+
+            // Both built-in rules must load and every check must be valid.
+            var engine = new AdvisoryEngine(Path.Combine(Path.GetTempPath(), "SSDWatch_none_" + Guid.NewGuid().ToString("N")));
+            var results = engine.EvaluateAllAsync().GetAwaiter().GetResult();
+            Assert(results.Any(r => r.RuleId == "nvidia-nvlog-excessive-ssd-writes"), "nvidia rule loads");
+            Assert(results.Any(r => r.RuleId == "amd-eeu-excessive-ssd-writes"), "amd rule loads");
+            Assert(results.All(r => r.Status != AdvisoryStatus.Error), "built-in rules must not be in error: " +
+                string.Join(" | ", results.Where(r => r.Status == AdvisoryStatus.Error).SelectMany(r => r.CheckDetails)));
+        }
+
+        private static AdvisoryEvaluationResult EvalRule(string checksJson, string matchMode = "Any")
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "SSDWatch_AdvOrder_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "r.json"),
+                    "{ \"id\":\"r\", \"name\":\"R\", \"matchMode\":\"" + matchMode + "\", \"checks\":[" + checksJson + "] }");
+                var engine = new AdvisoryEngine(dir, Path.Combine(dir, "none"));
+                return engine.EvaluateAllAsync().GetAwaiter().GetResult().Single(r => r.RuleId == "r");
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        private static void TestCheckOrderIndependence()
+        {
+            string k32 = (Environment.GetFolderPath(Environment.SpecialFolder.System) + "\\kernel32.dll").Replace("\\", "\\\\");
+            string noMatch = "{\"type\":\"FileVersion\",\"target\":\"" + k32 + "\",\"versionRange\":\">=999.0\"}";
+            string match = "{\"type\":\"FileVersion\",\"target\":\"" + k32 + "\",\"versionRange\":\">=1.0\"}";
+            string missing = "{\"type\":\"FileVersion\",\"target\":\"C:\\\\definitely\\\\not\\\\here.dll\",\"versionRange\":\"<5\"}";
+
+            foreach (string order in new[] { noMatch + "," + match, match + "," + noMatch, missing + "," + noMatch + "," + match })
+            {
+                var r = EvalRule(order);
+                Assert(r.Status == AdvisoryStatus.Affected, $"expected Affected, got {r.Status}");
+                Assert(r.AffectedVersionSpec == ">=1.0", $"range must come from the check that matched, got '{r.AffectedVersionSpec}'");
+                Assert(r.DetectedVersion != null, "installed version must be reported");
+            }
+        }
+
+        private static void TestStatusesAndLoadErrors()
+        {
+            var notInstalled = EvalRule("{\"type\":\"FileVersion\",\"target\":\"C:\\\\definitely\\\\not\\\\here.dll\",\"versionRange\":\"<5\"}");
+            Assert(notInstalled.Status == AdvisoryStatus.NotInstalled, $"expected NotInstalled, got {notInstalled.Status}");
+
+            string k32 = (Environment.GetFolderPath(Environment.SpecialFolder.System) + "\\kernel32.dll").Replace("\\", "\\\\");
+            var fixedVer = EvalRule("{\"type\":\"FileVersion\",\"target\":\"" + k32 + "\",\"versionRange\":\"<1.0\"}");
+            Assert(fixedVer.Status == AdvisoryStatus.NotAffected, $"expected NotAffected, got {fixedVer.Status}");
+
+            var badRange = EvalRule("{\"type\":\"FileVersion\",\"target\":\"" + k32 + "\",\"versionRange\":\">=banana\"}");
+            Assert(badRange.Status == AdvisoryStatus.Error, $"bad range must be an Error, got {badRange.Status}");
+
+            var badType = EvalRule("{\"type\":\"NoSuchCheck\",\"target\":\"x\"}");
+            Assert(badType.Status == AdvisoryStatus.Error, "unknown check type must be an Error");
+
+            string dir = Path.Combine(Path.GetTempPath(), "SSDWatch_AdvBroken_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "broken.json"), "{ this is not json");
+                var engine = new AdvisoryEngine(dir, Path.Combine(dir, "none"));
+                var all = engine.EvaluateAllAsync().GetAwaiter().GetResult();
+                Assert(all.Any(r => r.Status == AdvisoryStatus.Error && r.Name == "broken.json"), "malformed rule file must be reported, not skipped");
+            }
+            finally { Directory.Delete(dir, true); }
         }
 
         private static void TestAdvisoryEngineModularity()

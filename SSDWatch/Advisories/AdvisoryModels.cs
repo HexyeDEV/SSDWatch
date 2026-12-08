@@ -26,7 +26,16 @@ namespace SSDWatch.Advisories
         public string Type { get; set; } = string.Empty;
         public string Target { get; set; } = string.Empty;
         public string? ValueName { get; set; }
+        /// <summary>
+        /// Affected versions, e.g. "&gt;=1.0 &amp;&amp; &lt;1.4.2", "26.*", "621.14 || 621.24", "1.0 - 1.4.1".
+        /// Always written in the notation of <see cref="VersionFormat"/>.
+        /// </summary>
         public string? VersionRange { get; set; }
+        /// <summary>
+        /// How the version found on the machine is converted before it is compared with <see cref="VersionRange"/>
+        /// (and displayed). "Default" parses the number as-is; "NvidiaDriver" turns 32.0.16.2114 into 621.14.
+        /// </summary>
+        public string? VersionFormat { get; set; }
         public string? ExpectedValue { get; set; }
         public bool Negate { get; set; }
     }

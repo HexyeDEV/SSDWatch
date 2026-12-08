@@ -12,6 +12,8 @@ namespace SSDWatch.UI
         private readonly ToolTip _toolTip = new();
         private ThemePalette _palette = ThemePalette.Light;
 
+        private float DpiScale => DeviceDpi / 96f;
+
         public WriteRateChartControl()
         {
             SetStyle(
@@ -95,7 +97,7 @@ namespace SSDWatch.UI
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             var bounds = ClientRectangle;
-            if (bounds.Width < 40 || bounds.Height < 40)
+            if (bounds.Width < 40 * DpiScale || bounds.Height < 40 * DpiScale)
                 return;
 
             // Card border
@@ -130,11 +132,11 @@ namespace SSDWatch.UI
             using (var titleBrush = new SolidBrush(_palette.TextPrimary))
             using (var metaBrush = new SolidBrush(_palette.TextSecondary))
             {
-                g.DrawString(_title, titleFont, titleBrush, 10, 6);
+                g.DrawString(_title, titleFont, titleBrush, 10 * DpiScale, 6 * DpiScale);
 
                 string meta = $"Peak: {FormatRate(peakBps)}  |  Avg: {FormatRate(avgBps)}";
                 var metaSize = g.MeasureString(meta, Font);
-                g.DrawString(meta, Font, metaBrush, Math.Max(160, bounds.Width - metaSize.Width - 10), 7);
+                g.DrawString(meta, Font, metaBrush, Math.Max(160 * DpiScale, bounds.Width - metaSize.Width - 10 * DpiScale), 7 * DpiScale);
             }
 
             // Gridlines
@@ -147,7 +149,7 @@ namespace SSDWatch.UI
                     float y = plot.Top + (plot.Height * i / 2f);
                     g.DrawLine(gridPen, plot.Left, y, plot.Right, y);
                     double valBps = maxBps * (1.0 - i / 2.0);
-                    g.DrawString(FormatShortRate(valBps), axisFont, axisBrush, 6, y - 7);
+                    g.DrawString(FormatShortRate(valBps), axisFont, axisBrush, 6 * DpiScale, y - 7 * DpiScale);
                 }
             }
 
@@ -207,7 +209,8 @@ namespace SSDWatch.UI
 
         private RectangleF GetPlotRect()
         {
-            return new RectangleF(54, 26, Math.Max(10, Width - 64), Math.Max(10, Height - 34));
+            float s = DpiScale;
+            return new RectangleF(66 * s, 28 * s, Math.Max(10, Width - 76 * s), Math.Max(10, Height - 38 * s));
         }
 
         private static List<(double BytesPerSec, ulong Ops)> Downsample(

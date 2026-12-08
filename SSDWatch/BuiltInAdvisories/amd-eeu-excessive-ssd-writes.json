@@ -1,4 +1,4 @@
-﻿{
+{
   "Id": "amd-eeu-excessive-ssd-writes",
   "Name": "AMD Adrenalin Driver (Excessive EEU logging)",
   "Vendor": "AMD",
@@ -8,53 +8,31 @@
   "ReferenceUrl": "https://www.amd.com/en/resources/support-articles/faqs/PA-365.html",
   "MatchMode": "Any",
   "ProcessNames": [
-    "atieclxx.exe"
+    "atieclxx"
   ],
   "Checks": [
     {
       "Type": "RegistryValue",
       "Target": "HKLM\\SOFTWARE\\AMD\\CN",
       "ValueName": "RadeonSoftwareVersion",
-      "VersionRange": ">=25.1.1 && <=26.10.2, 26.19.2, 26.20.2",
-      "ExpectedValue": null,
-      "Negate": false
+      "VersionRange": ">=25.1.1 && <=26.10.2 || 26.19.2 || 26.20.2"
     },
     {
       "Type": "RegistryUninstall",
       "Target": "regex:^(AMD (Radeon )?Software|Software AMD)",
-      "ValueName": null,
-      "VersionRange": ">=25.1.1 && <=26.10.2, 26.19.2, 26.20.2",
-      "ExpectedValue": null,
-      "Negate": false
+      "VersionRange": ">=25.1.1 && <=26.10.2 || 26.19.2 || 26.20.2"
     },
     {
       "Type": "FileVersion",
       "Target": "%SystemRoot%\\System32\\atieclxx.exe",
-      "ValueName": null,
-      "VersionRange": ">=32.0.12000.0 && <32.0.22030.0",
-      "ExpectedValue": null,
-      "Negate": false
+      "VersionRange": ">=32.0.12000.0 && <32.0.22030.0"
     }
   ],
   "Fixes": [
     {
       "Type": "OpenUrl",
       "Title": "Open AMD Support Advisory (PA-365) & Driver Download",
-      "Command": null,
-      "Arguments": null,
-      "WorkingDirectory": null,
       "Url": "https://www.amd.com/en/resources/support-articles/faqs/PA-365.html",
-      "Sha256": null,
-      "InstallerFileName": null,
-      "RegistryPath": null,
-      "ValueName": null,
-      "ValueKind": "DWord",
-      "ValueData": null,
-      "FilePath": null,
-      "FindText": null,
-      "ReplaceText": null,
-      "FileContent": null,
-      "ProcessName": null,
       "TimeoutSeconds": 30
     },
     {
@@ -62,19 +40,6 @@
       "Title": "Workaround: Stop and disable AMD External Events Utility service",
       "Command": "cmd.exe",
       "Arguments": "/c sc stop \"AMD External Events Utility\" & sc config \"AMD External Events Utility\" start= disabled",
-      "WorkingDirectory": null,
-      "Url": null,
-      "Sha256": null,
-      "InstallerFileName": null,
-      "RegistryPath": null,
-      "ValueName": null,
-      "ValueKind": "DWord",
-      "ValueData": null,
-      "FilePath": null,
-      "FindText": null,
-      "ReplaceText": null,
-      "FileContent": null,
-      "ProcessName": null,
       "TimeoutSeconds": 30
     }
   ]
