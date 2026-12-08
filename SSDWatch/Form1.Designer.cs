@@ -26,12 +26,12 @@ namespace SSDWatch
 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1240, 760);
-            MinimumSize = new Size(960, 600);
+            ClientSize = new Size(1600, 1000);
+            MinimumSize = new Size(1100, 760);
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "SSDWatch — SSD Write & File Activity Monitor";
-            WindowState = FormWindowState.Maximized;
+            WindowState = FormWindowState.Normal;
 
             ResumeLayout(false);
         }

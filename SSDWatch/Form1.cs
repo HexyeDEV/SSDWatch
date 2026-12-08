@@ -55,6 +55,8 @@ namespace SSDWatch
         private Panel _toolbarBorder = null!;
         private TableLayoutPanel _summaryHost = null!;
         private Panel _tabsWrapper = null!;
+        private SplitContainer _dashboardSplit = null!;
+        private SplitContainer _headerSplit = null!;
         private StatusStrip _statusStrip = null!;
         private readonly List<Panel> _kpiCards = new();
         private readonly List<Panel> _subHeaderPanels = new();
@@ -178,8 +180,7 @@ namespace SSDWatch
             // 1. Spacious Two-Row Top Toolbar
             _toolbarPanel = new Panel
             {
-                Dock = DockStyle.Top,
-                Height = 82,
+                Dock = DockStyle.Fill,
                 Padding = new Padding(10, 6, 10, 6)
             };
             _toolbarBorder = new Panel
@@ -191,9 +192,10 @@ namespace SSDWatch
             var row1 = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 34,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
                 Padding = new Padding(0, 2, 0, 0)
             };
 
@@ -282,9 +284,10 @@ namespace SSDWatch
             var row2 = new FlowLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 34,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
                 Padding = new Padding(0, 3, 0, 0)
             };
 
@@ -323,8 +326,7 @@ namespace SSDWatch
             // 2. KPI Summary Cards + Live Chart Strip
             _summaryHost = new TableLayoutPanel
             {
-                Dock = DockStyle.Top,
-                Height = 112,
+                Dock = DockStyle.Fill,
                 Padding = new Padding(10, 8, 10, 6),
                 ColumnCount = 6,
                 RowCount = 1
@@ -410,9 +412,33 @@ namespace SSDWatch
             };
             _tabsWrapper.Controls.Add(_mainTabs);
 
-            Controls.Add(_tabsWrapper);
-            Controls.Add(_summaryHost);
-            Controls.Add(_toolbarPanel);
+            _headerSplit = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Size = new Size(1400, 420),
+                Orientation = Orientation.Horizontal,
+                SplitterWidth = 8,
+                SplitterDistance = 150,
+                Panel1MinSize = 96,
+                Panel2MinSize = 140
+            };
+            _headerSplit.Panel1.Controls.Add(_toolbarPanel);
+            _headerSplit.Panel2.Controls.Add(_summaryHost);
+
+            _dashboardSplit = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                Size = new Size(1400, 1000),
+                Orientation = Orientation.Horizontal,
+                SplitterWidth = 8,
+                SplitterDistance = 410,
+                Panel1MinSize = 250,
+                Panel2MinSize = 250
+            };
+            _dashboardSplit.Panel1.Controls.Add(_headerSplit);
+            _dashboardSplit.Panel2.Controls.Add(_tabsWrapper);
+
+            Controls.Add(_dashboardSplit);
             Controls.Add(_statusStrip);
         }
 
@@ -423,7 +449,9 @@ namespace SSDWatch
             var split = new SplitContainer
             {
                 Dock = DockStyle.Fill,
+                Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
+                SplitterDistance = 380,
                 SplitterWidth = 6,
                 Panel1MinSize = 180,
                 Panel2MinSize = 140
@@ -492,11 +520,6 @@ namespace SSDWatch
 
             split.Panel1.Controls.Add(_dgvProcesses);
             split.Panel2.Controls.Add(bottomPanel);
-            split.Resize += (_, _) =>
-            {
-                if (split.Height > 360)
-                    split.SplitterDistance = (int)(split.Height * 0.54);
-            };
 
             _tabProcesses.Controls.Add(split);
         }
@@ -646,6 +669,7 @@ namespace SSDWatch
             var split = new SplitContainer
             {
                 Dock = DockStyle.Fill,
+                Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
                 SplitterDistance = 260,
                 SplitterWidth = 6
@@ -699,6 +723,7 @@ namespace SSDWatch
             var split = new SplitContainer
             {
                 Dock = DockStyle.Fill,
+                Size = new Size(1200, 700),
                 Orientation = Orientation.Horizontal,
                 SplitterDistance = 240,
                 SplitterWidth = 6
