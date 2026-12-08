@@ -3,14 +3,15 @@
   Cut a new SSDWatch release: bump version, test, commit, tag, push. GitHub Actions does the rest.
 
 .EXAMPLE
-  ./release.ps1                 # next patch version  (1.0.2 -> 1.0.3)
+  ./release.ps1                 # asks which number to bump (patch / minor / major / custom)
+  ./release.ps1 -Bump patch     # no prompt: 1.0.2 -> 1.0.3
   ./release.ps1 -Bump minor     # 1.0.2 -> 1.1.0
   ./release.ps1 -Version 2.0.0  # explicit version
   ./release.ps1 -DryRun         # show what would happen, change nothing
   ./release.ps1 -LocalOnly      # build the zip into ./artifacts, no git changes, no push
 #>
 param(
-    [ValidateSet('patch', 'minor', 'major')][string]$Bump = 'patch',
+    [ValidateSet('patch', 'minor', 'major')][string]$Bump,
     [string]$Version,
     [switch]$DryRun,
     [switch]$LocalOnly,
@@ -28,17 +29,35 @@ function Run([string]$cmd) {
 
 # ---- work out the version -------------------------------------------------
 $latest = (git tag --list --sort=-v:refname | Where-Object { $_ -match '^\d+\.\d+\.\d+$' } | Select-Object -First 1)
-if (-not $Version) {
-    if (-not $latest) { $Version = '1.0.0' }
-    else {
-        $p = $latest.Split('.') | ForEach-Object { [int]$_ }
-        switch ($Bump) {
-            'major' { $p = @(($p[0] + 1), 0, 0) }
-            'minor' { $p = @($p[0], ($p[1] + 1), 0) }
-            'patch' { $p = @($p[0], $p[1], ($p[2] + 1)) }
-        }
-        $Version = $p -join '.'
+$parts = if ($latest) { $latest.Split('.') | ForEach-Object { [int]$_ } } else { @(1, 0, -1) }
+
+function Get-Bumped([string]$kind) {
+    switch ($kind) {
+        'major' { return (($parts[0] + 1), 0, 0) -join '.' }
+        'minor' { return ($parts[0], ($parts[1] + 1), 0) -join '.' }
+        'patch' { return ($parts[0], $parts[1], ($parts[2] + 1)) -join '.' }
     }
+}
+
+if (-not $Version) {
+    if (-not $PSBoundParameters.ContainsKey('Bump')) {
+        # No -Version / -Bump given: ask which part of the version number to increase.
+        Write-Host "Current version: $(if ($latest) { $latest } else { 'none (no tags yet)' })" -ForegroundColor Cyan
+        Write-Host "  [1] patch  -> $(Get-Bumped 'patch')   (bug fixes, small tweaks)"
+        Write-Host "  [2] minor  -> $(Get-Bumped 'minor')   (new features)"
+        Write-Host "  [3] major  -> $(Get-Bumped 'major')   (big or breaking changes)"
+        Write-Host "  [4] custom (type your own, e.g. 2.0.0-beta.1)"
+        $choice = Read-Host 'Which number do you want to bump? [1-4, Enter = 1]'
+        switch ($choice.Trim()) {
+            ''  { $Bump = 'patch' }
+            '1' { $Bump = 'patch' }
+            '2' { $Bump = 'minor' }
+            '3' { $Bump = 'major' }
+            '4' { $Version = (Read-Host 'Version').Trim().TrimStart('v') }
+            default { throw "Invalid choice '$choice'." }
+        }
+    }
+    if (-not $Version) { $Version = Get-Bumped $Bump }
 }
 if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "Invalid version '$Version' (expected e.g. 1.2.3 or 1.2.3-beta.1)." }
 Write-Host "Releasing $Version (previous: $(if ($latest) { $latest } else { 'none' }))" -ForegroundColor Cyan
