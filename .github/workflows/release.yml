@@ -39,6 +39,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = '${{ github.ref_name }}'
-          $pre = if ($version -match '-') { '--prerelease' } else { '' }
+          # An empty string would be passed to gh as an empty argument, so use an array that is really empty.
+          $extra = @()
+          if ($version -match '-') { $extra += '--prerelease' }
           gh release create $version "SSDWatch-$version.zip" "SSDWatch-$version.zip.sha256" `
-            --title "v$version" --generate-notes --verify-tag $pre
+            --title "v$version" --generate-notes --verify-tag @extra
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
