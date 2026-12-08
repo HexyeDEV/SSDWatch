@@ -1,0 +1,53 @@
+{
+  "Id": "nvidia-nvlog-excessive-ssd-writes",
+  "Name": "NVIDIA Driver (Excessive logging)",
+  "Vendor": "NVIDIA",
+  "Severity": "Warning",
+  "Enabled": true,
+  "Description": "Versions 621.14, 621.24 and 621.35 of the NVIDIA driver write verbose debug logs continuously to SSD. Updating to 621.47\u002B resolves the issue.",
+  "ReferenceUrl": "https://nvidia.custhelp.com/app/answers/detail/a_id/5940/related/1/session/L2F2LzEvdGltZS8xNzk2NzUwNDMzL2dlbi8xNzk2NzUwNDMzL3NpZC9mVTdzQXB1N01YbWxIR3lVeHdybFdvWUZFMDRldktWSThyVjZIeTJsZWFaZWtTbVh6dE56ZmFjZm9hNzhld3FheV92dFdYMGlmX29TaTRzWWx0SGJPSGU5M0lJamtBVjFfZXZOJTdFNXlPazlsYUtkOG9Ud3p5bWtaZyUyMSUyMQ==",
+  "MatchMode": "Any",
+  "ProcessNames": [
+    "NVDisplay.Container.exe"
+  ],
+  "Checks": [
+    {
+      "Type": "FileVersion",
+      "Target": "%SystemRoot%\\System32\\nvapi64.dll",
+      "ValueName": null,
+      "VersionRange": "32.0.16.2114,32.0.16.2124,32.0.16.2135",
+      "ExpectedValue": null,
+      "Negate": false
+    },
+    {
+      "Type": "RegistryUninstall",
+      "Target": "regex:^NVIDIA Graphics Driver",
+      "ValueName": null,
+      "VersionRange": "621.14,621.24,621.35",
+      "ExpectedValue": null,
+      "Negate": false
+    }
+  ],
+  "Fixes": [
+    {
+      "Type": "DownloadAndRun",
+      "Title": "Install NVIDIA driver 621.47",
+      "Command": null,
+      "Arguments": "-noreboot",
+      "WorkingDirectory": null,
+      "Url": "https://us.download.nvidia.com/Windows/621.47/621.47-desktop-win10-win11-64bit-international-dch-whql.exe",
+      "Sha256": "8B85D8D1B3012B98B153FA7709E807656C44FDCCF7EA470F68B02399CD8D7CD5",
+      "InstallerFileName": "nvidia_621.47.exe",
+      "RegistryPath": null,
+      "ValueName": null,
+      "ValueKind": "DWord",
+      "ValueData": null,
+      "FilePath": null,
+      "FindText": null,
+      "ReplaceText": null,
+      "FileContent": null,
+      "ProcessName": null,
+      "TimeoutSeconds": 900
+    }
+  ]
+}
