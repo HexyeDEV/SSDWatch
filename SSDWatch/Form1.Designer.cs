@@ -1,0 +1,71 @@
+﻿namespace SSDWatch
+{
+    partial class Form1
+    {
+        /// <summary>
+        ///  Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        ///  Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        ///  Required method for Designer support - do not modify
+        ///  the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            components = new System.ComponentModel.Container();
+            dvgProcesses = new DataGridView();
+            monitorTimer = new System.Windows.Forms.Timer(components);
+            ((System.ComponentModel.ISupportInitialize)dvgProcesses).BeginInit();
+            SuspendLayout();
+            // 
+            // dvgProcesses
+            // 
+            dvgProcesses.AllowUserToAddRows = false;
+            dvgProcesses.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dvgProcesses.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dvgProcesses.Dock = DockStyle.Fill;
+            dvgProcesses.Location = new Point(0, 0);
+            dvgProcesses.Name = "dvgProcesses";
+            dvgProcesses.ReadOnly = true;
+            dvgProcesses.Size = new Size(800, 450);
+            dvgProcesses.TabIndex = 0;
+            dvgProcesses.CellContentClick += dataGridView1_CellContentClick;
+            // 
+            // monitorTimer
+            // 
+            monitorTimer.Interval = 1000;
+            // 
+            // Form1
+            // 
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(800, 450);
+            Controls.Add(dvgProcesses);
+            Name = "Form1";
+            Text = "Form1";
+            ((System.ComponentModel.ISupportInitialize)dvgProcesses).EndInit();
+            ResumeLayout(false);
+        }
+
+        #endregion
+
+        private DataGridView dvgProcesses;
+        private System.Windows.Forms.Timer monitorTimer;
+    }
+}
