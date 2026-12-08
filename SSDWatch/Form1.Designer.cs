@@ -31,6 +31,7 @@ namespace SSDWatch
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "SSDWatch — SSD Write & File Activity Monitor";
+            WindowState = FormWindowState.Maximized;
 
             ResumeLayout(false);
         }

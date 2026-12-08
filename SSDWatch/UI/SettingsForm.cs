@@ -60,6 +60,8 @@ namespace SSDWatch.UI
         {
             Text = "SSDWatch Settings";
             StartPosition = FormStartPosition.CenterParent;
+            AutoScaleDimensions = new SizeF(7f, 15f);
+            AutoScaleMode = AutoScaleMode.Font;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;
