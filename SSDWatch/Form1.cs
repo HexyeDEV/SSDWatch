@@ -6,6 +6,7 @@ using SSDWatch.Storage;
 using SSDWatch.UI;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -418,6 +419,7 @@ namespace SSDWatch
             _statusLost = new ToolStripStatusLabel("Lost events: 0") { Spring = false };
             _statusBgMode = new ToolStripStatusLabel("Background tray: Enabled (Close minimizes to tray)") { Spring = true, TextAlign = ContentAlignment.MiddleRight };
 
+            var statusVersion = new ToolStripStatusLabel($"v{GetAppVersion()}");
             _statusStrip.Items.AddRange(new ToolStripItem[]
             {
                 _statusEtw,
@@ -425,7 +427,9 @@ namespace SSDWatch
                 _statusCounts,
                 new ToolStripSeparator(),
                 _statusLost,
-                _statusBgMode
+                _statusBgMode,
+                new ToolStripSeparator(),
+                statusVersion
             });
 
             _tabsWrapper = new Panel
@@ -2581,6 +2585,22 @@ namespace SSDWatch
             }
 
             return unit == 0 ? $"{value:F0} B" : $"{value:F2} {units[unit]}";
+        }
+
+        private static string GetAppVersion()
+        {
+            string? v = Assembly.GetExecutingAssembly()
+                .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                ?.InformationalVersion;
+
+            if (string.IsNullOrEmpty(v))
+                return "?";
+
+            int plus = v.IndexOf('+');
+            if (plus >= 0 && v.Length > plus + 8)
+                v = v[..(plus + 8)];
+
+            return v;
         }
 
         private static string CsvEscape(string s)

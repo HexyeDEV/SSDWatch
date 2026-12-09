@@ -19,13 +19,19 @@ namespace SSDWatch
             monitorTimer = new System.Windows.Forms.Timer(components);
             trayIcon = new NotifyIcon(components);
             trayMenu = new ContextMenuStrip(components);
-
             SuspendLayout();
-
+            // 
+            // monitorTimer
+            // 
             monitorTimer.Interval = 1000;
-
-            // Scale by DPI (96 = 100%). Everything in code is authored in 96-dpi pixels;
-            // fonts are in points so they already follow the monitor DPI.
+            // 
+            // trayMenu
+            // 
+            trayMenu.Name = "trayMenu";
+            trayMenu.Size = new Size(61, 4);
+            // 
+            // Form1
+            // 
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1600, 1000);
@@ -33,8 +39,6 @@ namespace SSDWatch
             Name = "Form1";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "SSDWatch — SSD Write & File Activity Monitor";
-            WindowState = FormWindowState.Normal;
-
             ResumeLayout(false);
         }
 
