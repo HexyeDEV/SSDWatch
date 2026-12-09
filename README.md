@@ -1,61 +1,132 @@
 # SSDWatch
 
-A Windows desktop monitor for tracking which applications and files are writing heavily to your SSDs, with **Windows Cache Manager (PID 4 / System) write attribution**, multi-timeframe analytics, abnormal write alerts, and background system-tray monitoring.
+**Find out which app is actually writing to your SSD, and whether your GPU driver is one of them.**
 
-## Key Features
+SSDWatch is a free, open-source Windows monitor that shows which programs and files are writing to your drives, in real time. It also checks your system for software versions known to cause excessive SSD writes, and can switch you to an unaffected version with one click.
 
-### 1. Accurate PID 4 (`System`) Cache Write Attribution
-When applications write through standard Windows file APIs (`WriteFile`) or memory-mapped files (`MapViewOfFile`), Windows buffers dirty pages in RAM and flushes them later via **System (PID 4)** (`CcLazyWriter` / `MiMappedPageWriter`).
+![SSDWatch dashboard](images/dashboard.png)
 
-`SSDWatch` correlates kernel ETW events (`Process`, `Thread`, `FileIO`, `FileIOInit`, `DiskIO`, `DiskFileIO`, and `VAMap`) in `CacheWriteAttributor` to trace those delayed physical `DiskIOWrite` flushes back to the originating application using:
-- Buffered `FileIOWrite` pending-byte tracking per `FileKey` and path
-- `FileIOMapFile` / `FileIOMapFileDCStart` ownership for memory-mapped files
-- `FileObject <-> FileKey` bridging across `FileIOCreate`, `FileIOFlush`, and paging `FileIOWrite`
-- Post-`FileIOClose` retention so delayed Lazy Writer flushes still attribute properly
-- Kernel device path resolution (`\Device\HarddiskVolumeX\...` → `C:\...`)
+[**Download the latest release**](https://github.com/HexyeDEV/SSDWatch/releases/latest) · Windows 10/11 · MIT licensed
 
-True OS kernel/metadata writes (such as `pagefile.sys`, `hiberfil.sys`, `$Mft`, `$LogFile`) remain accurately attributed to `System (PID 4)`.
+---
 
-### 2. Intuitive Dashboard & File Inspection
-- **KPI Summary Cards + Live Write Rate Chart**: Real-time MB/s, ops/s, timeframe total, cache-attributed share, daily/session totals with daily projection, top writer, and active alert count.
-- **Processes & Files Split View**: Sortable process table with application icons, live write rate heat-highlighting, `% Share`, and `Via Win Cache` breakdown; selecting any process lists every file it wrote to (double-click or right-click to open in Explorer).
-- **Top Files (All Processes)**: System-wide view of the heaviest-written files across all processes.
-- **Physical Drive Detection & Filtering**: Uses `DeviceIoControl` (`IOCTL_STORAGE_QUERY_PROPERTY` & `IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS`) to distinguish NVMe/SATA SSDs from HDDs/USB drives and filter by `All SSDs`, `All Drives`, or a specific physical drive.
-- **CSV Export**: Export process and file write snapshots for the active timeframe and drive filter.
+## Is your GPU driver wearing out your SSD?
 
-### 3. Multiple Timeframes & Daily History
-- Instant switching across **10 sec**, **1 min**, **5 min**, **15 min**, **1 hour**, and **Session** using 1-second coalesced ring-buffer buckets.
-- **Daily SSD Write History** persisted in `%AppData%\SSDWatch\daily_stats.json` (Today, Last 7 days, Last 30 days).
+In November 2026, both AMD and NVIDIA shipped drivers that caused heavy background writes to the system drive:
 
-### 4. Background System Tray Mode
-- Closing the window minimizes to the system tray (configurable in **Settings**) while ETW monitoring, anomaly detection, and daily write tracking keep running silently.
-- Live tray tooltip displays current write rate and top writer; tray icon updates badge color on warnings/critical alerts or when paused.
-- Single-instance mutex brings the background window back to the foreground if launched again.
+- **NVIDIA GeForce drivers 621.14 and 621.24**: `NVDisplay.Container.exe` writing continuously while the PC sat idle, reported at up to ~30 GB per hour. Fixed in later drivers (hotfix 621.35, then 621.40).
+- **AMD Radeon drivers**: continuous writes from the AMD External Events Utility on RX 7000 / RX 9000 series, later also reported on RX 400/500 series. AMD has released fixes (Adrenalin 26.11.1 and 26.12.1).
 
-### 5. Abnormal Write Activity Alerts
-Configurable rules in `AbnormalWriteDetector` (with per-process cooldowns, installer burst suppression, and a mute list):
-- **Sustained High Write Rate** (75 MB/s Warning / 200 MB/s Critical for 15s)
-- **1-Minute Volume Burst** (2 GB Warning / 5 GB Critical)
-- **Excessive Small-Write IOPS** (800 ops/s sustained)
-- **Single-File Hammering** (1.5 GB/min)
-- **Statistical Baseline Spike** (8x EWMA multiplier, min 35 MB/s)
-- **Total SSD Write Rate** (250 MB/s sustained)
+SSDWatch ships with built-in checks for these two issues. If you're running an affected version, it tells you, and the **Software Issues & Fixes** page lets you download and install a non-affected version with one click.
 
-### 6. Modular Software SSD Issues & Fix Runner (`Advisories/`)
-Detect known software versions with SSD wear/logging bugs and apply user-approved fixes via modular JSON rules (`%AppData%\SSDWatch\advisories\*.json`) or custom C# plugins (`ISoftwareAdvisoryModule`, `ISoftwareCheck`, `ISoftwareFixAction`):
-- **Built-in Checks**: `RegistryUninstall`, `FileVersion`, `RegistryValue`, `FileExists`, `FileContains` (with semantic version range expressions like `>= 1.0.0 && < 1.4.2`).
-- **Built-in Fix Actions**: `RunCommand`, `DownloadAndRun` (with optional SHA-256 verification), `SetRegistryValue`, `ReplaceInFile`, `WriteFile`, `KillProcess`, `OpenUrl`.
-- Use **Software Issues & Fixes -> Create Sample Rule** in the UI to generate a ready-to-edit JSON template.
+![Software Issues & Fixes](images/advisories.png)
 
-### 7. Light & Dark Mode
-Toggle between Light and Dark Mode from the top toolbar or **Settings**, persisted in `settings.json`.
+> Nothing runs without your approval. Fixes are only applied when you click the button, and the rules are plain JSON files you can read and are also explained before you can confirm running them (see [Advisories](#software-issue-advisories-and-fixes)).
 
-## Requirements
-- Windows 10 / 11 with **.NET 10** (`net10.0-windows`)
-- Administrator privileges (required for the NT Kernel ETW session, configured in `app.manifest`)
+These weren't the first apps to behave this way and won't be the last, which is why SSDWatch also works as a general-purpose write monitor.
 
-## Build & Test
-```powershell
+---
+
+## What it does
+
+### See who is really writing
+
+Task Manager and Resource Monitor often blame **System (PID 4)** for disk writes. That's because Windows buffers most application writes in RAM and flushes them later through the Cache Manager, so the flush looks like it came from the kernel, not the app that caused it.
+
+SSDWatch uses kernel ETW events to trace those delayed flushes back to the process that originally wrote the data, so a misbehaving app can't hide behind "System". Genuine OS writes (`pagefile.sys`, `hiberfil.sys`, `$Mft`, `$LogFile`) are still attributed to System.
+
+*Technical details are in [How attribution works](#how-attribution-works).*
+
+### Live dashboard
+
+- Live write rate chart, ops/s, totals for the selected timeframe, today and the session, plus a projected daily total
+- Process table with icons, live write rate highlighting, percentage share, and how much of each process's writing went through the Windows cache
+- Select a process to see every file it wrote to; double-click or right-click to open the file location
+- System-wide **Top Files** view across all processes
+- Detects NVMe/SATA SSDs vs HDDs/USB drives, with filters for *All SSDs*, *All Drives*, or a single physical drive
+- CSV export of process and file snapshots
+
+![Processes and files](images/processes.png)
+
+### Timeframes and history
+
+Switch instantly between **10 sec, 1 min, 5 min, 15 min, 1 hour** and **Session**. Daily totals are saved so you can see **Today, Last 7 days and Last 30 days** of SSD writes.
+
+### Alerts for abnormal writing
+
+SSDWatch can warn you when something starts hammering your drive. All thresholds are configurable, and there are per-process cooldowns, installer burst suppression and a mute list.
+
+| Rule | Default |
+| --- | --- |
+| Sustained high write rate | 75 MB/s warning, 200 MB/s critical, for 15 s |
+| One-minute volume burst | 2 GB warning, 5 GB critical |
+| Excessive small-write IOPS | 800 ops/s sustained |
+| Single-file hammering | 1.5 GB/min |
+| Statistical spike vs. baseline | 8× moving average, minimum 35 MB/s |
+| Total SSD write rate | 250 MB/s sustained |
+
+### Runs quietly in the tray
+
+Close the window and monitoring keeps going in the system tray (configurable). The tooltip shows the current write rate and top writer, and the icon changes color on warnings.
+
+### Software issue advisories and fixes
+
+Detection of known problematic software versions is driven by modular rules, so new issues can be added without a new release:
+
+- Custom user rules are JSON files in `%AppData%\SSDWatch\advisories\*.json`, or C# plugins (`ISoftwareAdvisoryModule`, `ISoftwareCheck`, `ISoftwareFixAction`)
+- Built-In rules are in the `BuiltInAdvisories` folder inside the release zip file
+- **Checks:** `RegistryUninstall`, `FileVersion`, `RegistryValue`, `FileExists`, `FileContains`, with version ranges like `>= 1.0.0 && < 1.4.2`
+- **Fix actions:** `RunCommand`, `DownloadAndRun` (with SHA-256 verification), `SetRegistryValue`, `ReplaceInFile`, `WriteFile`, `KillProcess`, `OpenUrl`
+- Use **Software Issues & Fixes → Create Sample Rule** to generate a template
+
+Know of an app or driver with a write-amplification bug? Rule contributions are very welcome, see [Contributing](#contributing).
+
+### Light and dark mode
+
+Toggle from the toolbar or Settings.
+
+---
+
+## Install
+
+1. Download the latest build from the [Releases page](https://github.com/HexyeDEV/SSDWatch/releases/latest).
+2. Run `SSDWatch.exe`. It needs **administrator rights**, because the kernel ETW session Windows uses for disk tracing requires them.
+
+**Requirements:** Windows 10 or 11. <!-- If the release isn't self-contained, add: .NET 10 runtime -->
+
+**Privacy:** SSDWatch runs entirely locally. Its data (settings, daily stats, advisory rules) is stored in `%AppData%\SSDWatch\`.
+
+## Build from source
+
+```
 dotnet build SSDWatch.slnx
 dotnet run --project SSDWatch.Tests\SSDWatch.Tests.csproj
 ```
+
+Requires the .NET 10 SDK.
+
+---
+
+## How attribution works
+
+When an app writes through `WriteFile` or a memory-mapped file (`MapViewOfFile`), Windows keeps the dirty pages in RAM and writes them out later via System (PID 4), using the Lazy Writer (`CcLazyWriter`) and Mapped Page Writer (`MiMappedPageWriter`). The disk-level write event therefore names the wrong process.
+
+SSDWatch's `CacheWriteAttributor` correlates kernel ETW events (`Process`, `Thread`, `FileIO`, `FileIOInit`, `DiskIO`, `DiskFileIO`, `VAMap`) to trace each physical `DiskIOWrite` back to its source:
+
+- Tracks buffered `FileIOWrite` bytes pending per `FileKey` and path
+- Uses `FileIOMapFile` / `FileIOMapFileDCStart` to find the owner of memory-mapped files
+- Bridges `FileObject` ↔ `FileKey` across `FileIOCreate`, `FileIOFlush` and paging writes
+- Keeps ownership after `FileIOClose` so late flushes still attribute correctly
+- Resolves kernel device paths (`\Device\HarddiskVolumeX\...`) to drive letters
+
+## Contributing
+
+Issues and pull requests are welcome, especially:
+
+- **New advisory rules** for software with known excessive-write bugs
+- Bug reports where attribution looks wrong (please include what the app was doing)
+- Ideas for the dashboard and alerts
+
+## License
+
+[MIT](LICENSE.txt)
